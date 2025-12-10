@@ -1,0 +1,344 @@
+!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Music Hub Ultra PWA</title>
+
+<!-- Manifest for PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1b1b2f">
+
+<style>
+/* =========================================
+   VARIABLES
+   =========================================*/
+:root {
+    --bg:#111;
+    --card:#1e1e1e;
+    --text:#fff;
+    --accent:#00eaff;
+    --accent2:#0088ff;
+}
+.light-mode {
+    --bg:#f3f3f3;
+    --card:#fff;
+    --text:#000;
+    --accent:#0077aa;
+}
+
+/* =========================================
+   GLOBAL STYLE
+   =========================================*/
+body {
+    margin:0;
+    font-family:Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    transition:0.3s;
+}
+.fade-in{opacity:0;transform:translateY(20px);transition:0.8s;}
+.fade-in.visible{opacity:1;transform:translateY(0);}
+nav{padding:15px 40px;background:#1b1b2f;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:999;}
+nav a{color:white;margin-left:20px;text-decoration:none;}
+.toggle-btn{background:var(--accent);border:none;padding:10px 14px;border-radius:6px;cursor:pointer;font-weight:bold;color:black;}
+header{text-align:center;padding:60px 20px;background:linear-gradient(135deg,#1f1f3d,#302f66);}
+.search-box{text-align:center;margin:25px 0;}
+#searchInput{width:70%;padding:12px;border-radius:8px;border:none;font-size:1rem;}
+.genre-buttons{text-align:center;margin:15px 0;}
+.genre-buttons button{padding:10px 16px;margin:5px;background:var(--accent);border:none;border-radius:6px;cursor:pointer;font-weight:bold;color:black;}
+.music-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px;padding:20px;}
+.song-card{background:var(--card);padding:20px;border-radius:10px;transition:0.3s;}
+.song-card:hover{transform:scale(1.03);}
+.song-card img{width:100%;border-radius:10px;margin-bottom:10px;}
+.download-btn,.playlist-btn{padding:10px 14px;background:var(--accent);color:black;border-radius:6px;margin-top:10px;display:inline-block;cursor:pointer;text-decoration:none;}
+#playlistPanel{position:fixed;right:0;top:60px;width:260px;height:calc(100%-60px);background:#000000bb;padding:20px;overflow-y:auto;color:white;}
+#playlistPanel ul{padding-left:15px;}
+#visualizer{display:flex;gap:6px;padding:15px;height:70px;}
+.bar{width:10px;background:var(--accent2);height:5px;}
+#playerBar{position:fixed;bottom:0;left:0;right:0;background:#1b1b2f;padding:10px;display:flex;align-items:center;gap:15px;color:white;}
+#loginModal{display:none;position:fixed;inset:0;background:#000000cc;display:flex;justify-content:center;align-items:center;}
+#loginBox{background:var(--card);padding:20px;border-radius:10px;width:300px;}
+.theme-selector{margin:10px;}
+.theme-selector button{margin:3px;padding:6px;border-radius:5px;border:none;background:var(--accent);color:black;cursor:pointer;}
+/* Multi-page SPA views */
+.page{display:none;}
+.page.active{display:block;}
+</style>
+</head>
+
+<body>
+
+<!-- NAV -->
+<nav>
+    <div class="logo"><strong>Music Hub</strong></div>
+    <div>
+        <a href="#" onclick="showPage('home')">Home</a>
+        <a href="#" onclick="showPage('library')">Library</a>
+        <a href="#" onclick="showPage('playlistPage')">Playlist</a>
+        <a href="#" onclick="showPage('profilePage')">Profile</a>
+        <a href="#" onclick="openLogin()">Login</a>
+    </div>
+    <button onclick="toggleMode()" class="toggle-btn">Light/Dark</button>
+</nav>
+
+<!-- PAGES -->
+<div id="home" class="page active fade-in">
+    <header>
+        <h1>🎵 Music Hub Ultra PWA</h1>
+        <p>The ultimate legal music web-app with advanced features.</p>
+    </header>
+</div>
+
+<div id="library" class="page fade-in">
+    <div class="search-box">
+        <input id="searchInput" placeholder="Search songs..." onkeyup="searchMusic()">
+    </div>
+    <div class="genre-buttons">
+        <button onclick="filterGenre('all')">All</button>
+        <button onclick="filterGenre('Pop')">Pop</button>
+        <button onclick="filterGenre('Electronic')">Electronic</button>
+        <button onclick="filterGenre('Ambient')">Ambient</button>
+        <button onclick="filterGenre('Classical')">Classical</button>
+    </div>
+    <div id="visualizer"></div>
+    <section class="music-grid"></section>
+</div>
+
+<div id="playlistPage" class="page fade-in">
+    <h2>Your Playlist</h2>
+    <ul id="playlistItems"></ul>
+    <button class="playlist-btn" onclick="savePlaylist()">Save Playlist</button>
+    <button class="playlist-btn" onclick="loadPlaylist()">Load Playlist</button>
+</div>
+
+<div id="profilePage" class="page fade-in">
+    <h2>Profile</h2>
+    <p>Username: <span id="profileName">Guest</span></p>
+    <div>
+        <label>Avatar:</label>
+        <input type="file" id="avatarInput" accept="image/*">
+        <img id="avatarImg" src="" style="width:80px;height:80px;border-radius:50%;display:block;margin-top:10px;">
+    </div>
+    <div class="theme-selector">
+        <p>Select Theme:</p>
+        <button onclick="setTheme('default')">Default</button>
+        <button onclick="setTheme('light-mode')">Light</button>
+        <button onclick="setTheme('neon')">Neon</button>
+    </div>
+</div>
+
+<!-- PLAYER -->
+<div id="playerBar">
+    <button onclick="prevTrack()">⏮</button>
+    <button onclick="togglePlay()">▶️/⏸</button>
+    <button onclick="nextTrack()">⏭</button>
+    <span id="nowPlaying">No track playing</span>
+</div>
+
+<!-- LOGIN -->
+<div id="loginModal">
+    <div id="loginBox">
+        <h3>Login</h3>
+        <input id="userInput" placeholder="Username">
+        <input id="passInput" type="password" placeholder="Password">
+        <button onclick="login()">Login</button>
+        <button onclick="closeLogin()">Close</button>
+    </div>
+</div>
+
+<footer style="text-align:center;padding:30px;margin-top:20px;opacity:0.8;">
+    © 2025 Music Hub — Legal & Creative Commons music only.
+</footer>
+
+<script>
+// ========================
+// SONG DATABASE
+// ========================
+const songs = [
+    {title:"Sunny Days",genre:"Pop",src:"https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/nR21qm_2t2iwLXzF.mp3",art:"https://i.imgur.com/y1XWwZI.png",lyrics:["Sunny sunny sunny..."]},
+    {title:"Night Drive",genre:"Electronic",src:"https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/Fi1qNNzuzdm5V6e4.mp3",art:"https://i.imgur.com/h8vX1my.png",lyrics:["Driving night night..."]},
+    {title:"Calm River",genre:"Ambient",src:"https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/IoaZyqWbn4RzWztD.mp3",art:"https://i.imgur.com/0HoaF7z.png",lyrics:["Flowing river..."]},
+    {title:"Classic Symphony",genre:"Classical",src:"https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/2u5Cz2mF0iqR2eT.mp3",art:"https://i.imgur.com/9AQkB1T.png",lyrics:["Symphony notes..."]}
+];
+
+// ========================
+// SPA PAGE SYSTEM
+// ========================
+function showPage(id){
+    document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+}
+
+// ========================
+// LOAD SONGS
+// ========================
+const grid=document.querySelector(".music-grid");
+songs.forEach((song,i)=>{
+    grid.innerHTML+=`
+    <div class="song-card" data-title="${song.title}" data-genre="${song.genre}">
+        <img src="${song.art}">
+        <h3>${song.title}</h3>
+        <p>${song.genre}</p>
+        <audio controls onplay="startVisualizer(this)">
+            <source src="${song.src}">
+        </audio>
+        <button class="playlist-btn" onclick="addToPlaylist('${song.title}','${song.src}',${i})">+ Add</button>
+        <a class="download-btn" href="https://freemusicarchive.org/music" target="_blank">Download</a>
+        <button class="playlist-btn" onclick="showLyrics(${i})">Lyrics</button>
+    </div>`;
+});
+
+// ========================
+// PLAYLIST
+// ========================
+function addToPlaylist(title,src,index){
+    const li=document.createElement("li");
+    li.textContent=title;
+    li.draggable=true;
+    li.onclick=()=>playTrack(index);
+    li.addEventListener('dragstart',dragStart);
+    li.addEventListener('dragover',dragOver);
+    li.addEventListener('drop',dragDrop);
+    playlistItems.appendChild(li);
+}
+function savePlaylist(){localStorage.setItem("musicHubPlaylist",playlistItems.innerHTML);alert("Playlist saved!");}
+function loadPlaylist(){const saved=localStorage.getItem("musicHubPlaylist");if(saved)playlistItems.innerHTML=saved;else alert("No playlist saved.");}
+
+// Drag & Drop
+let draggedItem=null;
+function dragStart(e){draggedItem=e.target;}
+function dragOver(e){e.preventDefault();}
+function dragDrop(e){e.preventDefault();playlistItems.insertBefore(draggedItem,e.target.nextSibling);}
+
+// ========================
+// SEARCH
+// ========================
+function searchMusic(){
+    let input=searchInput.value.toLowerCase();
+    document.querySelectorAll(".song-card").forEach(card=>{
+        let t=card.dataset.title.toLowerCase();
+        let g=card.dataset.genre.toLowerCase();
+        card.style.display=(t.includes(input)||g.includes(input))?"block":"none";
+    });
+}
+
+// ========================
+// GENRE FILTER
+// ========================
+function filterGenre(g){
+    document.querySelectorAll(".song-card").forEach(card=>{
+        card.style.display=(g==="all" || card.dataset.genre===g)?"block":"none";
+    });
+}
+
+// ========================
+// DARK MODE
+// ========================
+function toggleMode(){document.body.classList.toggle("light-mode");}
+
+// ========================
+// LOGIN
+// ========================
+function openLogin(){loginModal.style.display="flex";}
+function closeLogin(){loginModal.style.display="none";}
+function login(){profileName.textContent=userInput.value||"Guest";closeLogin();}
+
+// ========================
+// AUDIO VISUALIZER & WAVEFORM
+// ========================
+let audioContext, analyser, source;
+function startVisualizer(audio){
+    const vis=document.getElementById("visualizer");
+    vis.innerHTML="";
+    for(let i=0;i<64;i++) vis.innerHTML+="<div class='bar'></div>";
+    if(!audioContext){
+        audioContext=new AudioContext();
+        analyser=audioContext.createAnalyser();
+        analyser.fftSize=128;
+    }
+    source=audioContext.createMediaElementSource(audio);
+    source.connect(analyser);
+    analyser.connect(audioContext.destination);
+    const bars=document.querySelectorAll(".bar");
+    function update(){
+        let data=new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteFrequencyData(data);
+        bars.forEach((b,i)=>b.style.height=(data[i]/2)+"px");
+        requestAnimationFrame(update);
+    }
+    update();
+}
+
+// ========================
+// PLAYER
+// ========================
+let currentIndex=0;
+let currentAudio=null;
+function playTrack(i){
+    currentIndex=i;
+    if(currentAudio) currentAudio.pause();
+    const track=songs[i];
+    nowPlaying.textContent="Now Playing: "+track.title;
+    currentAudio=new Audio(track.src);
+    currentAudio.play();
+}
+function nextTrack(){currentIndex=(currentIndex+1)%songs.length;playTrack(currentIndex);}
+function prevTrack(){currentIndex=(currentIndex-1+songs.length)%songs.length;playTrack(currentIndex);}
+function togglePlay(){if(!currentAudio)return;if(currentAudio.paused)currentAudio.play();else currentAudio.pause();}
+
+// ========================
+// LYRICS VIEWER
+// ========================
+function showLyrics(i){alert("Lyrics:\n"+songs[i].lyrics.join("\n"));}
+
+// ========================
+// THEME SYSTEM
+// ========================
+function setTheme(name){
+    document.body.className=name;
+    localStorage.setItem("musicHubTheme",name);
+}
+window.onload=function(){
+    let theme=localStorage.getItem("musicHubTheme")||"";
+    if(theme) document.body.className=theme;
+}
+
+// ========================
+// SCROLL ANIMATION
+// ========================
+const observer=new IntersectionObserver(entries=>{entries.forEach(e=>{if(e.isIntersecting)e.target.classList.add("visible");});});
+document.querySelectorAll(".fade-in").forEach(el=>observer.observe(el));
+
+// ========================
+// OFFLINE MODE (PWA Service Worker)
+// ========================
+if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('sw.js').then(()=>console.log("SW registered"));
+}
+
+// ========================
+// RADIO MODE (AUTO-PLAY RANDOM)
+// ========================
+function startRadio(){
+    const rand=Math.floor(Math.random()*songs.length);
+    playTrack(rand);
+    if(currentAudio) currentAudio.onended=startRadio;
+}
+
+// ========================
+// PROFILE AVATAR
+// ========================
+avatarInput.addEventListener('change',function(){
+    const reader=new FileReader();
+    reader.onload=function(e){avatarImg.src=e.target.result;localStorage.setItem("avatar",e.target.result);}
+    reader.readAsDataURL(this.files[0]);
+});
+window.addEventListener('load',function(){
+    const saved=localStorage.getItem("avatar");if(saved)avatarImg.src=saved;
+});
+
+</script>
+</body>
+</html>
+
